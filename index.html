@@ -116,6 +116,11 @@ section.painel { display: flex; flex-direction: column; gap: 16px; min-width: 0;
 .kpi .rot { font-size: 12px; color: var(--muted); }
 .kpi .val { font-family: var(--display); font-size: 24px; font-weight: 700; line-height: 1.2; }
 .kpi .det { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+button.kpi { text-align: left; font: inherit; color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: stretch; }
+button.kpi:hover { border-color: var(--accent); border-left-width: 4px; box-shadow: 0 1px 4px rgba(20, 40, 80, .12); }
+button.kpi.ativo { outline: 2px solid var(--accent); outline-offset: 1px; background: var(--accent-soft); }
+.kpi .ver { margin-top: auto; padding-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+tr.grupo td { border-top: 2px solid var(--line); }
 
 .tabela { overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
@@ -250,6 +255,13 @@ td.obs textarea.salvando { border-color: var(--warn); }
     <button class="btn" type="button" id="regrasFechar">Fechar</button>
     <button class="btn primary" type="button" id="regrasSalvar">Salvar regras</button>
   </div>
+</dialog>
+
+<dialog id="dlgLista" style="width:min(900px, calc(100% - 32px))">
+  <h2 id="listaTitulo"></h2>
+  <p id="listaResumo"></p>
+  <div class="tabela" style="max-height:60vh;overflow:auto"><table id="listaTabela"></table></div>
+  <div class="rodape"><button class="btn" type="button" id="listaFechar">Fechar</button></div>
 </dialog>
 
 <dialog id="dlgSetor">
@@ -1038,7 +1050,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
       h += '<li><button type="button" data-id="' + esc(x.id) + '" aria-current="' + (st.sel === x.id) + '"><span class="nm">' + esc(x.c.nome) + '</span><span class="pill ' + cls + '" title="Ocorrências no mês">' + n + "</span></button></li>";
     });
     ul.innerHTML = h;
-    ul.querySelectorAll("button").forEach(b => b.onclick = () => { st.sel = b.dataset.id; renderLista(); renderPainel(); window.scrollTo({ top: 0 }); });
+    ul.querySelectorAll("button").forEach(b => b.onclick = () => { st.sel = b.dataset.id; st.filtroDia = null; renderLista(); renderPainel(); window.scrollTo({ top: 0 }); });
   }
 
   function cel(n, min) {
@@ -1071,6 +1083,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
     }
     p.innerHTML = htmlEquipe(lista);
     const bz = $("btnZip"); if (bz) bz.onclick = () => baixarZip(lista);
+    p.querySelectorAll("button.kpi").forEach(b => b.onclick = () => abrirListaEquipe(b.dataset.kpi, lista));
     p.querySelectorAll("tr.click").forEach(tr => tr.onclick = () => { st.sel = tr.dataset.id; renderLista(); renderPainel(); window.scrollTo({ top: 0 }); });
     p.querySelectorAll("th.sort").forEach(th => th.onclick = () => {
       const k = th.dataset.k; st.ordem = { k, dir: st.ordem.k === k ? -st.ordem.dir : (k === "nome" ? 1 : -1) }; renderPainel();
@@ -1080,7 +1093,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
   function htmlEquipe(lista) {
     const soma = (f) => lista.reduce((s, x) => s + f(x.a), 0);
     const quem = (f) => lista.filter(x => f(x.a)).length;
-    const k = (cls, rot, val, det) => '<div class="kpi ' + cls + '"><div class="rot">' + rot + '</div><div class="val">' + val + '</div><div class="det">' + det + "</div></div>";
+    const k = kpiFactory(KPIS_EQUIPE);
     const fNJ = soma(a => a.faltas.length), fJ = soma(a => a.justificadas.length);
     const neg = soma(a => a.horasNegativas);
     const devedores = quem(a => a.bancoAcumulado < 0);
@@ -1199,11 +1212,79 @@ td.obs textarea.salvando { border-color: var(--warn); }
     }
     return h + "</div>";
   }
+  /* ---------- quadradinhos clicáveis ---------- */
+  const KPIS_EQUIPE = ["ae", "fnj", "fj", "sa", "a6", "av", "ac", "mc", "af", "d10", "neg", "bf", "lim"];
+  const KPIS_COLAB = ["ae", "fnj", "fj", "sa", "a6", "av", "ac", "mc", "af", "d10", "neg"];
+  const FILTROS = {
+    ae: { rot: "Atrasos na entrada", cods: ["atrasoEntrada"] },
+    fnj: { rot: "Faltas não justificadas", tipo: "falta" },
+    fj: { rot: "Faltas justificadas", tipo: "justificada" },
+    sa: { rot: "Saídas antecipadas", cods: ["saidaAntecipada"] },
+    a6: { rot: "Almoço após 6h", cods: ["almocoApos6h", "semIntervalo"] },
+    av: { rot: "Atraso na volta do almoço", cods: ["atrasoVolta"] },
+    ac: { rot: "Almoço menor que 1h", cods: ["almocoCurto"] },
+    mc: { rot: "Marcação faltando ou duplicada", cods: ["marcacaoFaltando", "marcacaoDuplicada"] },
+    af: { rot: "Almoço fora do horário", cods: ["almocoForaHorario"], semTempo: true },
+    d10: { rot: "Acima do limite diário", cods: ["acima10h"] },
+    neg: { rot: "Horas negativas", neg: true },
+    bf: { rot: "Banco fecha em até 30 dias", pessoa: true },
+    lim: { rot: "Acima do limite de desconto", pessoa: true }
+  };
+  function kpiFactory(chaves, ativo) {
+    let i = 0;
+    return (cls, rot, val, det) => {
+      const key = chaves[i++];
+      return '<button type="button" class="kpi ' + cls + (key && key === ativo ? " ativo" : "") + '" data-kpi="' + key + '" title="Clique para ver a lista"><div class="rot">' + rot + '</div><div class="val">' + val + '</div><div class="det">' + det + '</div><div class="ver">Ver lista ›</div></button>';
+    };
+  }
+  function diaBate(key, d) {
+    const f = FILTROS[key]; if (!f) return false;
+    if (f.tipo) return d.tipo === f.tipo;
+    if (f.neg) return d.saldo != null && d.saldo < 0 && d.tipo !== "ajuste";
+    return d.ocorrencias.some(o => f.cods.includes(o.cod));
+  }
+  function detalheDia(key, d) {
+    const f = FILTROS[key];
+    if (f.tipo) return { txt: d.rotulo || (f.tipo === "falta" ? "Falta" : "Justificada"), min: d.prev || 0 };
+    if (f.neg) return { txt: "Saldo do dia " + C.fmt(d.saldo) + (d.ocorrencias.length ? " · " + d.ocorrencias.map(o => C.OCORRENCIAS[o.cod]).join(", ") : ""), min: -d.saldo };
+    const oc = d.ocorrencias.filter(o => f.cods.includes(o.cod));
+    return { txt: oc.map(o => o.txt).join(" · "), min: f.semTempo ? 0 : oc.reduce((s, o) => s + o.min, 0) };
+  }
+  function abrirListaEquipe(key, lista) {
+    const f = FILTROS[key]; if (!f) return;
+    let h = "", total = 0, n = 0, pessoas = 0;
+    if (f.pessoa) {
+      const sel = lista.filter(x => key === "bf" ? (x.a.fech && x.a.fech.cod !== "avencer") : (x.a.proj && x.a.proj.excedente));
+      pessoas = sel.length;
+      h = "<thead><tr><th>Colaborador</th><th class=\"t\">Vence em</th><th class=\"t\">Banco acumulado</th><th>Previsão no vencimento</th></tr></thead><tbody>" +
+        sel.map(x => { const p = x.a.proj;
+          return '<tr class="click" data-id="' + esc(x.id) + '"><td><b>' + esc(x.c.nome) + '</b></td><td class="t">' + (x.b ? esc(C.dataBR(x.b.vencimento)) + " " + pillFech(x.b) : "sem data") + '</td><td class="t ' + (x.a.bancoAcumulado < 0 ? "neg" : "pos") + '">' + C.fmt(x.a.bancoAcumulado, { plus: true }) + "</td><td>" +
+            (p ? (p.tipo === "desconto" ? "Descontar " + C.fmt(p.valor) + (p.excedente ? ' <span class="pill bad">' + C.fmt(p.excedente) + " acima do limite</span>" : "") : p.tipo === "pagar" ? "Pagar " + C.fmt(p.valor) : "Zerado") : "—") + "</td></tr>"; }).join("");
+    } else {
+      const linhas = [];
+      lista.forEach(x => x.a.dias.forEach(d => { if (diaBate(key, d)) { const dt = detalheDia(key, d); linhas.push({ x, d, dt }); total += dt.min; } }));
+      n = linhas.length; pessoas = new Set(linhas.map(l => l.x.id)).size;
+      let ult = null;
+      h = "<thead><tr><th>Colaborador</th><th>Data</th><th>Dia</th><th>Detalhe</th>" + (f.semTempo ? "" : '<th class="t">Tempo</th>') + "</tr></thead><tbody>" +
+        linhas.map(l => { const novo = l.x.id !== ult; ult = l.x.id; const o = obsDe(l.x.id, l.d.data);
+          return '<tr class="click' + (novo ? " grupo" : "") + '" data-id="' + esc(l.x.id) + '"><td>' + (novo ? "<b>" + esc(l.x.c.nome) + "</b>" : "") + '</td><td class="mono">' + esc(l.d.data) + "</td><td>" + esc(DIAS[l.d.dow] || l.d.dow) + "</td><td>" + esc(l.dt.txt) + (o ? '<div class="legenda">Obs.: ' + esc(o.texto) + "</div>" : "") + "</td>" + (f.semTempo ? "" : '<td class="t mono">' + (l.dt.min ? C.fmt(l.dt.min) : "") + "</td>") + "</tr>"; }).join("");
+    }
+    $("listaTitulo").textContent = f.rot + " · " + nomeMes(st.mes);
+    $("listaResumo").textContent = f.pessoa ? pessoas + (pessoas === 1 ? " pessoa" : " pessoas") : dias(n) + " · " + pessoas + (pessoas === 1 ? " pessoa" : " pessoas") + (total && !f.semTempo ? " · " + C.fmt(total) + " no total" : "") + ". Clique em uma linha para abrir o colaborador.";
+    $("listaTabela").innerHTML = h + ((f.pessoa ? pessoas : n) ? "" : '<tr><td colspan="5" class="legenda">Nenhum registro neste mês.</td></tr>') + "</tbody>";
+    $("listaTabela").querySelectorAll("tr.click").forEach(tr => tr.onclick = () => {
+      $("dlgLista").close(); st.sel = tr.dataset.id; st.filtroDia = f.pessoa ? null : key;
+      renderLista(); renderPainel(); irParaDias();
+    });
+    if (!$("dlgLista").open) $("dlgLista").showModal();
+  }
+  function irParaDias() { const el = $("cardDias"); if (el && st.filtroDia) el.scrollIntoView({ behavior: "smooth", block: "start" }); else window.scrollTo({ top: 0 }); }
+
   const ROT_TIPO = { falta: ["Falta não justificada", "bad"], justificada: ["Falta justificada", "info"], feriado: ["Feriado", "info"], ferias: ["Férias", "info"], licenca: ["Licença", "info"], ajuste: ["Ajuste de banco", "info"], outro: ["Abono", "info"] };
 
   function htmlColab(x) {
     const c = x.c, a = x.a;
-    const k = (cls, rot, val, det) => '<div class="kpi ' + cls + '"><div class="rot">' + rot + '</div><div class="val">' + val + '</div><div class="det">' + det + "</div></div>";
+    const k = kpiFactory(KPIS_COLAB, st.filtroDia);
     const a6 = a.cont.almocoApos6h + a.cont.semIntervalo;
     let h = '<div class="card"><div class="head"><h2>' + esc(c.nome) + '</h2><span class="meta">' + esc(nomeMes(st.mes)) + '</span><button class="btn" type="button" id="btnPdf" style="margin-left:auto">Baixar folha tratada (PDF)</button></div>' +
       '<div class="perfil"><span>Cargo <b>' + esc(c.cargo || "—") + "</b></span><span>Setor <b>" + esc(c.setor || "—") + "</b></span>" + (a.manuais ? "<span>Marcações ajustadas manualmente <b>" + a.manuais + " dias</b></span>" : "") + "</div>" +
@@ -1243,12 +1324,15 @@ td.obs textarea.salvando { border-color: var(--warn); }
     }
     h += "</div>";
 
-    h += '<div class="card"><div class="head"><h2>Dia a dia</h2><label class="filtro" for="soOc"><input type="checkbox" id="soOc"' + (st.soOcorrencias ? " checked" : "") + "> Só dias com ocorrência</label></div>" +
+    const fAtivo = st.filtroDia && FILTROS[st.filtroDia] && !FILTROS[st.filtroDia].pessoa ? st.filtroDia : null;
+    const nFiltro = fAtivo ? a.dias.filter(d => diaBate(fAtivo, d)).length : 0;
+    h += '<div class="card" id="cardDias"><div class="head"><h2>Dia a dia</h2>' + (fAtivo ? '<span class="pill warn">Mostrando só: ' + esc(FILTROS[fAtivo].rot) + " · " + dias(nFiltro) + '</span><button class="btn" type="button" id="btnTodosDias">Mostrar todos os dias</button>' : "") + '<label class="filtro" for="soOc"><input type="checkbox" id="soOc"' + (st.soOcorrencias ? " checked" : "") + "> Só dias com ocorrência</label></div>" +
       '<div class="tabela"><table><thead><tr><th>Data</th><th>Dia</th><th>Marcações</th><th class="t">Trabalhadas</th><th class="t">Previstas</th><th class="t">Saldo</th><th>Ocorrências</th><th>Observação</th></tr></thead><tbody>';
     const podeObs = st.podeEscrever;
     a.dias.forEach(d => {
       const tem = d.ocorrencias.length || d.tipo === "falta" || d.tipo === "justificada" || obsDe(x.id, d.data);
       if (st.soOcorrencias && !tem) return;
+      if (fAtivo && !diaBate(fAtivo, d)) return;
       const fds = !d.marcacoes.length && !d.rotulo && !d.prev;
       const cls = d.tipo === "falta" || d.ocorrencias.some(o => CLS_OC[o.cod] === "bad") ? "falta" : d.ocorrencias.length ? "alerta" : fds ? "fds" : "";
       let marc = "";
@@ -1274,6 +1358,10 @@ td.obs textarea.salvando { border-color: var(--warn); }
 
   function ligarColab(x) {
     const cb = $("soOc"); if (cb) cb.onchange = () => { st.soOcorrencias = cb.checked; renderPainel(); };
+    document.querySelectorAll("#painel button.kpi").forEach(bt => bt.onclick = () => {
+      st.filtroDia = st.filtroDia === bt.dataset.kpi ? null : bt.dataset.kpi; renderPainel(); irParaDias();
+    });
+    const bt = $("btnTodosDias"); if (bt) bt.onclick = () => { st.filtroDia = null; renderPainel(); };
     document.querySelectorAll("td.obs textarea").forEach(ta => {
       ta.addEventListener("blur", () => salvarObs(ta));
       ta.addEventListener("input", () => ajustarAltura(ta));
@@ -1520,6 +1608,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
   $("regrasSalvar").onclick = salvarRegras;
   $("btnExcluirMes").onclick = excluirMes;
   $("btnExcluirSetor").onclick = excluirSetor;
+  $("listaFechar").onclick = () => $("dlgLista").close();
   $("setorCriar").onclick = criarSetor;
   $("setorCancelar").onclick = () => $("dlgSetor").close();
   $("setorNome").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); criarSetor(); } });
