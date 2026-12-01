@@ -68,6 +68,14 @@ nav.meses { display: flex; gap: 6px; padding: 10px 20px 0; overflow-x: auto; bor
 nav.meses button { border: 1px solid transparent; border-bottom: 0; background: none; padding: 8px 16px 10px; border-radius: 6px 6px 0 0; color: var(--muted); font-family: var(--display); font-weight: 600; font-size: 15px; white-space: nowrap; }
 nav.meses button[aria-selected="true"] { color: var(--ink); background: var(--paper); border-color: var(--line); margin-bottom: -1px; }
 nav.meses .vazio { color: var(--muted); padding: 8px 0 12px; }
+nav.setores { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line); }
+nav.setores .rotulo { font-size: 12px; color: var(--muted); margin-right: 4px; }
+nav.setores button.setor { border: 1px solid var(--line); background: var(--paper); padding: 6px 14px; border-radius: 999px; font-weight: 600; }
+nav.setores button.setor[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+nav.setores button.novo { border: 1px dashed var(--accent); background: none; color: var(--accent); padding: 6px 12px; border-radius: 999px; font-weight: 600; }
+.usr .setoresUsr { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; margin-top: 4px; }
+.usr .setoresUsr label { display: inline-flex; gap: 4px; align-items: center; }
+body.deslogado nav.setores { display: none; }
 
 .status { margin: 12px 20px 0; padding: 10px 14px; border-radius: 6px; background: var(--info-soft); color: var(--ink); font-size: 13px; display: none; }
 .status.show { display: block; }
@@ -77,6 +85,7 @@ main { display: grid; grid-template-columns: 260px 1fr; gap: 16px; padding: 16px
 @media (max-width: 860px) { main { grid-template-columns: 1fr; } aside.lista { max-height: 260px; } }
 
 aside.lista { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; position: sticky; top: 12px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; }
+aside.lista[hidden] { display: none; }
 aside.lista .busca { padding: 10px; border-bottom: 1px solid var(--line); }
 aside.lista input { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 aside.lista ul { list-style: none; margin: 0; padding: 4px; overflow-y: auto; }
@@ -167,7 +176,7 @@ body.deslogado #login { display: grid; }
 #login h1 { font-size: 24px; }
 #login label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
 #login input, #dlgSenha input { padding: 9px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
-.usr { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.usr { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); }
 .usr select { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 #dlgSenha label { display: grid; grid-template-columns: 1fr; gap: 4px; }
@@ -209,6 +218,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
     <input type="file" id="arquivo" accept="application/pdf,.pdf" hidden>
   </div>
 </header>
+<nav class="setores" id="setores" aria-label="Setores"></nav>
 <nav class="meses" id="meses" aria-label="Meses importados"><span class="vazio">Carregando meses…</span></nav>
 <div class="status" id="status" role="status"></div>
 <main id="main">
@@ -235,15 +245,27 @@ td.obs textarea.salvando { border-color: var(--warn); }
   <p class="legenda" id="regrasAviso"></p>
   <div class="rodape">
     <button class="btn danger" type="button" id="btnExcluirMes">Excluir mês aberto</button>
+    <button class="btn danger" type="button" id="btnExcluirSetor">Excluir setor</button>
     <span style="flex:1"></span>
     <button class="btn" type="button" id="regrasFechar">Fechar</button>
     <button class="btn primary" type="button" id="regrasSalvar">Salvar regras</button>
   </div>
 </dialog>
 
+<dialog id="dlgSetor">
+  <h2>Novo setor</h2>
+  <p>Cada setor tem os próprios meses e a própria equipe. Depois de criar, libere o acesso dos gestores em Usuários.</p>
+  <div class="linhas"><label for="setorNome" style="grid-template-columns:1fr">Nome do setor<input id="setorNome" type="text" maxlength="80" placeholder="Ex.: Certidões" style="padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--paper)"></label></div>
+  <p class="legenda erro" id="setorMsg"></p>
+  <div class="rodape">
+    <button class="btn" type="button" id="setorCancelar">Cancelar</button>
+    <button class="btn primary" type="button" id="setorCriar">Criar setor</button>
+  </div>
+</dialog>
+
 <dialog id="dlgUsuarios">
   <h2>Usuários</h2>
-  <p>Para criar um usuário, use o painel do Supabase (veja o LEIAME). Aqui você define o perfil de cada um.</p>
+  <p>Para criar um usuário, use o painel do Supabase (veja o LEIAME). Aqui você define o perfil e os setores que cada um acessa. O administrador acessa todos os setores.</p>
   <div id="usuariosLista"></div>
   <div class="rodape"><button class="btn" type="button" id="usuariosFechar">Fechar</button></div>
 </dialog>
@@ -706,7 +728,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
     sb: null, me: null, papel: null, admin: false, podeEscrever: false, podeEditarRegras: false,
     meses: [], mes: null, colabs: [], cfg: Object.assign({}, C.DEFAULT_CFG),
     sel: "equipe", busca: "", soOcorrencias: false, ordem: { k: "nome", dir: 1 },
-    local: {}, pendente: null, obs: {}, banco: {}, bancoMeta: null
+    local: {}, pendente: null, obs: {}, banco: {}, bancoMeta: null, setores: [], setor: null
   };
 
   function dias(n) { return n + (n === 1 ? " dia" : " dias"); }
@@ -785,11 +807,63 @@ td.obs textarea.salvando { border-color: var(--warn); }
     const r = await st.sb.from("regras").select("cfg").eq("id", 1).maybeSingle();
     if (r.data && r.data.cfg) st.cfg = Object.assign({}, C.DEFAULT_CFG, r.data.cfg);
     await carregarBanco();
+    await carregarSetores();
+  }
+
+  /* ---------- setores ---------- */
+  function setorAtual() { return st.setores.find(x => x.id === st.setor) || null; }
+  async function carregarSetores(abrir) {
+    const { data, error } = await st.sb.from("setores").select("*").order("nome");
+    if (error) { status("Não foi possível ler os setores. Rode o script supabase-atualizacao-setores.sql no Supabase. (" + erroTxt(error) + ")", true); return; }
+    st.setores = data;
+    let salvo = null; try { salvo = localStorage.getItem("ponto.setor"); } catch (e) {}
+    const alvo = [abrir, st.setor, salvo].find(id => id && data.some(x => x.id === id)) || (data[0] && data[0].id) || null;
+    await abrirSetor(alvo);
+  }
+  async function abrirSetor(id) {
+    st.setor = id; st.mes = null; st.meses = []; st.colabs = []; st.obs = {}; st.sel = "equipe";
+    try { if (id) localStorage.setItem("ponto.setor", id); } catch (e) {}
+    $("btnImportar").hidden = !st.podeEscrever || !id;
+    renderSetores();
+    if (!id) { renderTudo(); return; }
     await carregarMeses();
+  }
+  function renderSetores() {
+    const nav = $("setores");
+    let h = '<span class="rotulo">Setor</span>';
+    st.setores.forEach(x => { h += '<button type="button" class="setor" data-id="' + esc(x.id) + '" aria-pressed="' + (x.id === st.setor) + '">' + esc(x.nome) + "</button>"; });
+    if (st.admin) h += '<button type="button" class="novo" id="btnNovoSetor">+ Novo setor</button>';
+    if (!st.setores.length) h += '<span class="legenda">' + (st.admin ? "Crie o primeiro setor para começar." : "Você ainda não tem acesso a nenhum setor. Peça ao administrador para liberar o seu.") + "</span>";
+    nav.innerHTML = h;
+    nav.querySelectorAll("button.setor").forEach(b => b.onclick = () => { if (b.dataset.id !== st.setor) abrirSetor(b.dataset.id); });
+    const n = $("btnNovoSetor"); if (n) n.onclick = () => { $("setorNome").value = ""; $("setorMsg").textContent = ""; $("dlgSetor").showModal(); };
+  }
+  async function criarSetor() {
+    const nome = $("setorNome").value.replace(/\s+/g, " ").trim();
+    if (!nome) { $("setorMsg").textContent = "Digite o nome do setor."; return; }
+    if (st.setores.some(x => C.norm(x.nome) === C.norm(nome))) { $("setorMsg").textContent = "Já existe um setor com esse nome."; return; }
+    const { data, error } = await st.sb.from("setores").insert({ nome }).select().single();
+    if (error) { $("setorMsg").textContent = "Não foi possível criar: " + erroTxt(error); return; }
+    $("dlgSetor").close();
+    status("Setor " + nome + " criado. Libere o acesso do gestor em Usuários."); setTimeout(() => status(""), 5000);
+    await carregarSetores(data.id);
+  }
+  async function excluirSetor() {
+    const x = setorAtual(); if (!x || !st.admin) return;
+    $("dlgRegras").close();
+    const ok = await confirmar("Excluir o setor " + x.nome + "?", "Todos os meses, marcações e observações deste setor serão apagados para todos. Essa ação não pode ser desfeita.", "Excluir setor");
+    if (!ok) return;
+    const { error } = await st.sb.from("setores").delete().eq("id", x.id);
+    if (error) { status("Não foi possível excluir o setor: " + erroTxt(error), true); return; }
+    st.setor = null;
+    await carregarSetores();
   }
 
   async function carregarMeses(abrir) {
-    const { data, error } = await st.sb.from("meses").select("*").order("id", { ascending: false });
+    if (!st.setor) { st.meses = []; await abrirMes(null); return; }
+    const setorPedido = st.setor;
+    const { data, error } = await st.sb.from("meses").select("*").eq("setor_id", setorPedido).order("id", { ascending: false });
+    if (st.setor !== setorPedido) return;
     if (error) { status("Não foi possível ler os meses: " + erroTxt(error), true); return; }
     st.meses = data;
     const alvo = abrir || (st.meses.some(m => m.id === st.mes) ? st.mes : (st.meses[0] && st.meses[0].id));
@@ -808,8 +882,8 @@ td.obs textarea.salvando { border-color: var(--warn); }
     renderTudo();
     if (!id) return;
     const [rc, ro] = await Promise.all([
-      st.sb.from("colaboradores_mes").select("dados").eq("mes", id),
-      st.sb.from("observacoes").select("*").eq("mes", id)
+      st.sb.from("colaboradores_mes").select("dados").eq("setor_id", st.setor).eq("mes", id),
+      st.sb.from("observacoes").select("*").eq("setor_id", st.setor).eq("mes", id)
     ]);
     if (st.mes !== id) return;
     if (rc.error) { status("Não foi possível ler os colaboradores: " + erroTxt(rc.error), true); return; }
@@ -843,12 +917,12 @@ td.obs textarea.salvando { border-color: var(--warn); }
     ta.classList.add("salvando");
     try {
       if (texto) {
-        const v = { mes: st.mes, colab_id: colab, data: dia, texto, autor: st.me.id, autor_nome: st.me.nome, atualizado_em: new Date().toISOString() };
+        const v = { setor_id: st.setor, mes: st.mes, colab_id: colab, data: dia, texto, autor: st.me.id, autor_nome: st.me.nome, atualizado_em: new Date().toISOString() };
         const { error } = await st.sb.from("observacoes").upsert(v);
         if (error) throw error;
         st.obs[colab + "|" + dia] = v;
       } else {
-        const { error } = await st.sb.from("observacoes").delete().match({ mes: st.mes, colab_id: colab, data: dia });
+        const { error } = await st.sb.from("observacoes").delete().match({ setor_id: st.setor, mes: st.mes, colab_id: colab, data: dia });
         if (error) throw error;
         delete st.obs[colab + "|" + dia];
       }
@@ -860,6 +934,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
   /* ---------- importação ---------- */
   async function lerArquivo(file) {
     if (!file || !st.podeEscrever) return;
+    if (!st.setor) { status("Escolha o setor antes de importar.", true); return; }
     if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") { status("Selecione o arquivo PDF da Folha de Ponto.", true); return; }
     status("Lendo " + file.name + "…");
     try {
@@ -871,7 +946,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
       st.pendente = r;
       status("");
       const existe = st.meses.some(m => m.id === r.mes);
-      $("impTitulo").textContent = "Importar " + nomeMes(r.mes);
+      $("impTitulo").textContent = "Importar " + nomeMes(r.mes) + " em " + ((setorAtual() || {}).nome || "");
       $("impCorpo").innerHTML =
         "<p>Período <b class='mono'>" + esc(r.periodo.inicio) + " a " + esc(r.periodo.fim) + "</b> · <b>" + r.colaboradores.length + "</b> colaboradores encontrados.</p>" +
         (existe ? "<p class='pill warn'>Este mês já foi importado. Salvar vai substituir as marcações. As observações são mantidas.</p>" : "") +
@@ -890,27 +965,29 @@ td.obs textarea.salvando { border-color: var(--warn); }
     const btn = $("btnImportar"); btn.disabled = true;
     try {
       status("Salvando " + nomeMes(r.mes) + "…");
+      const setor = st.setor;
+      if (!setor) throw new Error("Escolha o setor antes de importar.");
       let res = await st.sb.from("meses").upsert({
-        id: r.mes, inicio: r.periodo.inicio, fim: r.periodo.fim, arquivo: r.arquivo,
+        setor_id: setor, id: r.mes, inicio: r.periodo.inicio, fim: r.periodo.fim, arquivo: r.arquivo,
         colaboradores: r.colaboradores.length, importado_em: new Date().toISOString(), importado_por: st.me.nome
       });
       if (res.error) throw res.error;
-      const linhas = r.colaboradores.map(c => ({ mes: r.mes, colab_id: idColab(c), dados: c }));
+      const linhas = r.colaboradores.map(c => ({ setor_id: setor, mes: r.mes, colab_id: idColab(c), dados: c }));
       // leva as observações de registros antigos (identificados pelo CPF) para o novo identificador
-      const antigos = await st.sb.from("colaboradores_mes").select("colab_id, nome:dados->>nome").eq("mes", r.mes);
+      const antigos = await st.sb.from("colaboradores_mes").select("colab_id, nome:dados->>nome").eq("setor_id", setor).eq("mes", r.mes);
       if (antigos.error) throw antigos.error;
       const porNome = {}; linhas.forEach(l => { porNome[l.dados.nome] = l.colab_id; });
       for (const o of antigos.data) {
         const novoId = porNome[o.nome];
         if (novoId && novoId !== o.colab_id) {
-          const u = await st.sb.from("observacoes").update({ colab_id: novoId }).eq("mes", r.mes).eq("colab_id", o.colab_id);
+          const u = await st.sb.from("observacoes").update({ colab_id: novoId }).eq("setor_id", setor).eq("mes", r.mes).eq("colab_id", o.colab_id);
           if (u.error) throw u.error;
         }
       }
       res = await st.sb.from("colaboradores_mes").upsert(linhas);
       if (res.error) throw res.error;
       const ids = linhas.map(l => l.colab_id);
-      res = await st.sb.from("colaboradores_mes").delete().eq("mes", r.mes).not("colab_id", "in", "(" + ids.map(i => '"' + i + '"').join(",") + ")");
+      res = await st.sb.from("colaboradores_mes").delete().eq("setor_id", setor).eq("mes", r.mes).not("colab_id", "in", "(" + ids.map(i => '"' + i + '"').join(",") + ")");
       if (res.error) throw res.error;
       status(nomeMes(r.mes) + " salvo com " + r.colaboradores.length + " colaboradores.");
       setTimeout(() => status(""), 4000);
@@ -929,8 +1006,9 @@ td.obs textarea.salvando { border-color: var(--warn); }
   function renderSub() {
     let m = st.meses.find(x => x.id === st.mes);
     if (m && m.local && st.local[st.mes]) m = { inicio: st.local[st.mes].periodo.inicio, fim: st.local[st.mes].periodo.fim, colaboradores: st.colabs.length };
-    $("sub").textContent = m && m.inicio ? ("Folha de " + m.inicio + " a " + m.fim + " · " + (m.colaboradores || st.colabs.length) + " colaboradores")
-      : "Importe a Folha de Ponto em PDF para analisar o mês.";
+    const sn = setorAtual() ? setorAtual().nome + " · " : "";
+    $("sub").textContent = sn + (m && m.inicio ? ("Folha de " + m.inicio + " a " + m.fim + " · " + (m.colaboradores || st.colabs.length) + " colaboradores")
+      : (st.setor ? "Importe a Folha de Ponto em PDF para analisar o mês." : "Escolha um setor."));
   }
 
   function renderMeses() {
@@ -976,6 +1054,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
     const p = $("painel");
     const ativo = document.activeElement;
     if (ativo && ativo.tagName === "TEXTAREA" && p.contains(ativo)) salvarObs(ativo);
+    if (!st.setor) { p.innerHTML = '<div class="card vazio-grande"><h2>' + (st.setores.length ? "Escolha um setor" : "Nenhum setor disponível") + "</h2><p>" + (st.admin ? "Use os botões de setor no topo, ou crie um novo setor." : "Peça ao administrador para liberar o acesso ao seu setor.") + "</p></div>"; return; }
     if (!st.mes) {
       p.innerHTML = '<div class="card vazio-grande"><h2>Nenhum mês importado</h2><p>Importe a Folha de Ponto exportada do sistema (PDF). O app separa o mês em uma aba e analisa cada colaborador.</p><div class="drop" id="drop">Arraste o PDF aqui ou <button class="btn primary" type="button" id="btnImp2">escolha o arquivo</button></div></div>';
       if (!st.podeEscrever) { p.innerHTML = '<div class="card vazio-grande"><h2>Nenhum mês importado</h2><p>Quando um mês for importado, ele aparece aqui.</p></div>'; return; }
@@ -1091,14 +1170,16 @@ td.obs textarea.salvando { border-color: var(--warn); }
   }
   function renderBancoTabela() {
     const q = C.norm($("bancoBusca").value);
-    const itens = Object.values(st.banco).filter(i => i.inicio && (!q || C.norm(i.nome).includes(q))).map(cicloDeItem).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.nome.localeCompare(b.nome, "pt-BR"));
+    const equipe = new Set(st.colabs.map(c => C.chaveNome(c.nome)));
+    const itens = Object.values(st.banco).filter(i => i.inicio && equipe.has(i.chave) && (!q || C.norm(i.nome).includes(q))).map(cicloDeItem).sort((a, b) => a.vencimento.localeCompare(b.vencimento) || a.nome.localeCompare(b.nome, "pt-BR"));
     $("bancoTabela").innerHTML = itens.map(i => { const f = C.statusFechamento(i);
       return "<tr><td>" + esc(i.nome) + '</td><td class="t">' + esc(C.dataBR(i.inicio)) + '</td><td class="t"><b>' + esc(C.dataBR(i.vencimento)) + '</b></td><td class="t">' + pillFech(i) + "</td><td>" + esc(f.txt) + "</td></tr>"; }).join("") ||
       '<tr><td colspan="5" class="legenda">Nenhuma data cadastrada.</td></tr>';
   }
   function abrirBanco() {
-    const n = Object.keys(st.banco).length;
-    $("bancoInfo").textContent = n + " colaboradores com acordo de banco de horas. O banco fecha a cada 6 meses a partir do início do acordo e recomeça automaticamente. No fechamento, o saldo negativo é descontado até " + C.fmt(st.cfg.limiteDesconto) + " e o positivo é pago. Para mudar a data de alguém, abra o colaborador.";
+    const equipe = new Set(st.colabs.map(c => C.chaveNome(c.nome)));
+    const n = Object.values(st.banco).filter(i => i.inicio && equipe.has(i.chave)).length;
+    $("bancoInfo").textContent = (st.colabs.length ? n + " colaboradores da equipe de " + ((setorAtual() || {}).nome || "") + " com acordo de banco de horas (mês aberto: " + nomeMes(st.mes) + ")." : "Abra um mês do setor para ver a equipe.") + " O banco fecha a cada 6 meses a partir do início do acordo e recomeça automaticamente. No fechamento, o saldo negativo é descontado até " + C.fmt(st.cfg.limiteDesconto) + " e o positivo é pago. Para mudar a data de alguém, abra o colaborador.";
     renderBancoTabela();
     if (!$("dlgBanco").open) $("dlgBanco").showModal();
   }
@@ -1338,9 +1419,9 @@ td.obs textarea.salvando { border-color: var(--warn); }
     st.banco = {};
     data.forEach(r => { st.banco[r.chave] = { chave: r.chave, nome: r.nome, inicio: r.inicio }; });
   }
-  function podeEditarBanco() { return st.admin; }
+  function podeEditarBanco() { return st.podeEscrever; }
   async function salvarInicioAcordo(nome, inicio) {
-    if (!st.admin) throw new Error("Só o administrador pode mudar a data do acordo.");
+    if (!st.podeEscrever) throw new Error("Seu perfil não pode mudar a data do acordo.");
     const chave = C.chaveNome(nome);
     const { error } = await st.sb.from("acordos_bh").upsert({ chave, nome, inicio, atualizado_em: new Date().toISOString() });
     if (error) throw error;
@@ -1354,6 +1435,8 @@ td.obs textarea.salvando { border-color: var(--warn); }
     $("regrasAviso").textContent = st.admin ? "" : "Só o administrador pode mudar as regras.";
     $("btnExcluirMes").hidden = !st.mes || !st.admin;
     $("btnExcluirMes").textContent = st.mes ? "Excluir " + nomeMes(st.mes) : "Excluir mês";
+    $("btnExcluirSetor").hidden = !st.admin || !setorAtual();
+    $("btnExcluirSetor").textContent = setorAtual() ? "Excluir setor " + setorAtual().nome : "Excluir setor";
     $("dlgRegras").showModal();
   }
   async function salvarRegras() {
@@ -1372,7 +1455,7 @@ td.obs textarea.salvando { border-color: var(--warn); }
     $("dlgRegras").close();
     const ok = await confirmar("Excluir " + nomeMes(id) + "?", "As marcações e observações deste mês serão apagadas para todos. Você pode importar o PDF de novo depois, mas as observações não voltam.", "Excluir mês");
     if (!ok) return;
-    const { error } = await st.sb.from("meses").delete().eq("id", id);
+    const { error } = await st.sb.from("meses").delete().eq("setor_id", st.setor).eq("id", id);
     if (error) { status("Não foi possível excluir: " + erroTxt(error), true); return; }
     st.mes = null;
     await carregarMeses();
@@ -1383,10 +1466,21 @@ td.obs textarea.salvando { border-color: var(--warn); }
     if (!st.admin) return;
     const { data, error } = await st.sb.from("perfis").select("*").order("nome");
     if (error) { status("Não foi possível ler os usuários: " + erroTxt(error), true); return; }
+    const ra = await st.sb.from("acessos").select("*");
+    const acessos = new Set((ra.data || []).map(a => a.perfil_id + "|" + a.setor_id));
     $("usuariosLista").innerHTML = data.map(p => '<div class="usr"><div><b>' + esc(p.nome) + '</b><div class="legenda">' + esc((p.login || "").replace("@" + DOMINIO, "")) + '</div></div>' +
       '<label class="sr" for="papel_' + esc(p.id) + '">Perfil de ' + esc(p.nome) + '</label><select id="papel_' + esc(p.id) + '" data-id="' + esc(p.id) + '"' + (p.id === st.me.id ? " disabled" : "") + ">" +
       [["admin", "Administrador"], ["usuario", "Usuário"], ["leitor", "Somente leitura"]].map(([v, t]) => '<option value="' + v + '"' + (p.papel === v ? " selected" : "") + ">" + t + "</option>").join("") +
-      "</select></div>").join("");
+      "</select>" +
+      '<div class="setoresUsr" style="flex-basis:100%">' + (p.papel === "admin" ? '<span class="legenda">Acessa todos os setores</span>' :
+        (st.setores.map(x => '<label><input type="checkbox" data-perfil="' + esc(p.id) + '" data-setor="' + esc(x.id) + '"' + (acessos.has(p.id + "|" + x.id) ? " checked" : "") + "> " + esc(x.nome) + "</label>").join("") || '<span class="legenda">Nenhum setor criado</span>')) +
+      "</div></div>").join("");
+    $("usuariosLista").querySelectorAll("input[data-setor]").forEach(cb => cb.onchange = async () => {
+      const linha = { perfil_id: cb.dataset.perfil, setor_id: cb.dataset.setor };
+      const { error } = cb.checked ? await st.sb.from("acessos").insert(linha) : await st.sb.from("acessos").delete().match(linha);
+      if (error) { cb.checked = !cb.checked; status("Não foi possível mudar o acesso: " + erroTxt(error), true); return; }
+      status("Acesso atualizado."); setTimeout(() => status(""), 2500);
+    });
     $("usuariosLista").querySelectorAll("select").forEach(sel => sel.onchange = async () => {
       const { error } = await st.sb.from("perfis").update({ papel: sel.value }).eq("id", sel.dataset.id);
       status(error ? "Não foi possível mudar o perfil: " + erroTxt(error) : "Perfil atualizado.", !!error);
@@ -1425,6 +1519,10 @@ td.obs textarea.salvando { border-color: var(--warn); }
   $("regrasFechar").onclick = () => $("dlgRegras").close();
   $("regrasSalvar").onclick = salvarRegras;
   $("btnExcluirMes").onclick = excluirMes;
+  $("btnExcluirSetor").onclick = excluirSetor;
+  $("setorCriar").onclick = criarSetor;
+  $("setorCancelar").onclick = () => $("dlgSetor").close();
+  $("setorNome").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); criarSetor(); } });
   $("busca").oninput = (e) => { st.busca = e.target.value; renderLista(); };
   document.addEventListener("dragover", e => e.preventDefault());
   document.addEventListener("drop", e => { e.preventDefault(); if (st.podeEscrever && e.dataTransfer && e.dataTransfer.files[0]) lerArquivo(e.dataTransfer.files[0]); });
